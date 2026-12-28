@@ -21,14 +21,18 @@ export async function zaloScanQR() {
  */
 export async function zaloGetReporterInfo() {
   try {
-    const { userInfo } = await getUserInfo({ autoRequestPermission: false });
+    const { userInfo } = await getUserInfo({ autoRequestPermission: true });
     if (userInfo?.id) {
-      return { id: userInfo.id, name: userInfo.name || "Người dùng Zalo" };
+      return {
+        id: userInfo.id,
+        name: userInfo.name || "Người dùng Zalo",
+        avatar: userInfo.avatar || "",
+      };
     }
   } catch {
     // Fallback for browser preview or declined permission
   }
-  return { id: "anonymous", name: "Khách" };
+  return { id: "anonymous", name: "Khách", avatar: "" };
 }
 
 /**
