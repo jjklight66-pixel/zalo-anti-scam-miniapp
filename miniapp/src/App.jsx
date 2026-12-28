@@ -90,7 +90,7 @@ export default function App() {
   const [urlResult, setUrlResult] = useState(null);
   const [urlError, setUrlError] = useState("");
   const [urlHistory, setUrlHistory] = useState([]);
-  const [reporter, setReporter] = useState({ id: "anonymous", name: "Khách" });
+  const [reporter, setReporter] = useState({ id: "anonymous", name: "Khách", avatar: "" });
 
   // Tab 2: Screenshot & Text AI
   const [imgFile, setImgFile] = useState(null);
@@ -248,6 +248,29 @@ export default function App() {
         </div>
         <div className="header-sub">
           Kiểm tra QR/Link, ảnh tin nhắn AI &amp; tra cứu cảnh báo cộng đồng
+        </div>
+        <div
+          style={{
+            marginTop: 10,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            fontSize: 13,
+            background: "rgba(255,255,255,0.16)",
+            padding: "6px 10px",
+            borderRadius: 10,
+          }}
+        >
+          {reporter.avatar && (
+            <img
+              src={reporter.avatar}
+              alt={reporter.name}
+              style={{ width: 24, height: 24, borderRadius: "50%", objectFit: "cover" }}
+            />
+          )}
+          <span>
+            Xin chào, <strong>{reporter.name}</strong>
+          </span>
         </div>
       </header>
 
