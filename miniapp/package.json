@@ -7,7 +7,7 @@
     "dev": "vite --port 3000 --host",
     "build": "vite build",
     "preview": "vite preview --port 3000",
-    "deploy:zalo": "zmp-cli deploy --app-id 1985364249219681332"
+    "deploy:zalo": "npx zmp-cli deploy --passive --testing --desc \"La Chan So\""
   },
   "dependencies": {
     "lucide-react": "^0.468.0",
