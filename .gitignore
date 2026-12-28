@@ -1,0 +1,23 @@
+# Environment & secrets
+.env
+*.env
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.db
+
+# Node / Zalo Mini App
+node_modules/
+dist/
+www/
+.zmp/
+
+# OS & IDE
+.DS_Store
+.vscode/
+.idea/
