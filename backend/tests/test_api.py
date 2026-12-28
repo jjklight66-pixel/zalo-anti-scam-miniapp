@@ -47,6 +47,15 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(safe_res.status_code, 200)
         self.assertEqual(safe_res.json()["risk_level"], "SAFE")
 
+        soft_res = self.client.post(
+            "/api/analyze-text",
+            json={
+                "text": "Chao em, anh ten Long ban cua co Mai, co bao dua so em cho anh de tien lam quen."
+            },
+        )
+        self.assertEqual(soft_res.status_code, 200)
+        self.assertEqual(soft_res.json()["risk_level"], "WARNING")
+
     def test_lookup_and_report(self):
         lookup_res = self.client.get("/api/lookup", params={"q": "190399998888"})
         self.assertEqual(lookup_res.status_code, 200)
