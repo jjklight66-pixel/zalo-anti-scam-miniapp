@@ -38,6 +38,17 @@ SCAM_RED_FLAG_RULES = [
     ),
 ]
 
+SOFT_SOCIAL_ENGINEERING_RULES = [
+    (
+        ("ban cua", "bạn của", "duoc gioi thieu", "được giới thiệu", "muon gioi thieu", "muốn giới thiệu", "lam quen", "làm quen", "nhan nham", "nhắn nhầm"),
+        "Số lạ tự nhận là bạn/người quen giới thiệu để làm quen — kịch bản mở đầu phổ biến của lừa đảo tình cảm hoặc dẫn dụ đầu tư.",
+    ),
+    (
+        ("khong co trong danh sach lien he", "không có trong danh sách liên hệ"),
+        "Tin nhắn đến từ người gửi lạ chưa có trong danh bạ.",
+    ),
+]
+
 
 def _load_message_model():
     global _msg_model
@@ -62,15 +73,25 @@ def analyze_message_text(text: str) -> Dict[str, Any]:
         if any(kw in lower for kw in keywords):
             red_flags.append(description)
 
+    soft_flags: List[str] = []
+    for keywords, description in SOFT_SOCIAL_ENGINEERING_RULES:
+        if any(kw in lower for kw in keywords):
+            soft_flags.append(description)
+
     ml_prob = None
     model = _load_message_model()
     if model is not None:
         ml_prob = float(model.predict_proba([cleaned])[0][1])
 
-    score = len(red_flags) * 28
+    score = len(red_flags) * 28 + len(soft_flags) * 25
+    if not red_flags and soft_flags:
+        score = max(score, 45)
+    red_flags.extend(soft_flags)
     if urls:
         score += 15
-    if ml_prob is not None:
+    if ml_prob is not None and not soft_flags:
+        score = max(score, int(round(ml_prob * 100)))
+    elif ml_prob is not None:
         score = max(score, int(round(ml_prob * 100)))
     score = min(100, score)
 
