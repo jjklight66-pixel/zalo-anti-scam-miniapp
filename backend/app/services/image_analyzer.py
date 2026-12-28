@@ -32,7 +32,7 @@ def analyze_scam_screenshot(image_bytes: bytes, mime_type: str) -> Dict[str, Any
             "message": "Chưa cấu hình GEMINI_API_KEY trong backend/.env.",
         }
 
-    model_name = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
+    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
     client = genai.Client(api_key=api_key)
 
     try:
