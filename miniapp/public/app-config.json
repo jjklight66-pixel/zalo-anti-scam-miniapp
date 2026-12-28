@@ -1,0 +1,19 @@
+{
+  "app": {
+    "title": "Lá Chắn Số - Chống Lừa Đảo",
+    "headerColor": "#0068FF",
+    "textColor": "white",
+    "statusBarColor": "#0068FF",
+    "actionBarHidden": false,
+    "hideAndroidBottomNavigationBar": false,
+    "hideIOSSafeAreaBottom": false
+  },
+  "listCSS": [
+    "assets/index.css"
+  ],
+  "listSyncJS": [
+    "assets/index.js"
+  ],
+  "listAsyncJS": [],
+  "pages": []
+}
