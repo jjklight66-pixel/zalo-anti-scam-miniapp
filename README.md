@@ -1,124 +1,95 @@
-# Lá Chắn Số - Hệ Thống Phòng Chống Lừa Đảo Trên Zalo Mini App
+# Zalo Anti-Scam Mini App (Kính lúp QR & AI Chống Lừa Đảo)
 
-**Đề tài:** Xây dựng hệ thống kiểm tra mã QR/đường dẫn độc hại, phân tích ảnh chụp tin nhắn lừa đảo bằng AI và cảnh báo cộng đồng trên Zalo Mini App.
-
-**Bài toán:** Hệ thống chạy trực tiếp bên trong Zalo giúp người dùng (đặc biệt là sinh viên và người lớn tuổi) kiểm tra nhanh độ an toàn của mã QR hoặc đường dẫn lạ trước khi bấm vào, tải lên ảnh chụp màn hình tin nhắn nghi vấn để AI đọc chữ và phân tích dấu hiệu lừa đảo, đồng thời cho phép tra cứu/báo cáo các số tài khoản ngân hàng, số điện thoại hay đường dẫn lừa đảo.
+> **Đề tài đồ án kỹ sư:** *Xây dựng hệ thống kiểm tra mã QR/đường dẫn độc hại, phân tích ảnh chụp tin nhắn lừa đảo bằng AI và cảnh báo cộng đồng trên nền tảng Zalo Mini App*
 
 ---
 
-## 1. Thông tin triển khai (Live Demo)
+## 1. Bối cảnh & Bài toán
 
-* **Nền tảng:** Zalo Mini App (Mini App ID Testing: `1985364249219681332`)
-* **Backend API (Render):** `https://zalo-anti-scam-backend.onrender.com`
-  * Health check: `GET /health`
-  * API Docs (Swagger): `https://zalo-anti-scam-backend.onrender.com/docs`
+Hiện nay, người dùng Zalo (đặc biệt là sinh viên và người lớn tuổi) thường xuyên trở thành mục tiêu của các chiêu trò lừa đảo trực tuyến: gửi đường dẫn giả mạo ngân hàng/đơn vị vận chuyển, mã QR độc hại, mã VietQR lừa chuyển khoản, hoặc tin nhắn giả danh công an/người thân/tuyển cộng tác viên. Tuy nhiên, người dùng chưa có công cụ kiểm tra nhanh và cảnh báo trực quan ngay bên trong Zalo trước khi bấm vào link hoặc chuyển tiền.
+
+**Ràng buộc thực tế của dự án:**
+- Phát triển dưới tư cách **tài khoản cá nhân** (không KYC doanh nghiệp, không dùng cổng thanh toán/ZaloPay, không gửi ZNS doanh nghiệp).
+- Tận dụng tối đa các API và dữ liệu mà Zalo Mini App cấp cho cá nhân (và tài khoản tester/developer trong quá trình phát triển & demo).
 
 ---
 
-## 2. Kiến trúc hệ thống
+## 2. Hệ thống giúp gì cho người dùng?
+
+1. **Kiểm tra mã QR & đường dẫn lạ (`scanQRCode`):** Quét mã QR hoặc dán link bất kỳ để kiểm tra độ an toàn (bóc tách URL đích qua chuỗi chuyển hướng, kiểm tra tuổi tên miền, SSL, phát hiện tên miền giả mạo, giải mã VietQR kiểm tra số tài khoản lừa đảo) trước khi người dùng truy cập.
+2. **Phân tích ảnh chụp tin nhắn nghi vấn bằng AI (`chooseImage`):** Người dùng tải ảnh chụp màn hình tin nhắn, email hoặc hóa đơn chuyển khoản lên; hệ thống chạy OCR đọc chữ, trích xuất thực thể (SĐT, số tài khoản, URL) và dùng AI phân tích ngữ cảnh lừa đảo, trả về điểm rủi ro (0–100) kèm khuyến nghị xử lý.
+3. **Cảnh báo cộng đồng & lan tỏa gia đình (`getUserInfo`, `getLocation`, `openShareSheet`, `saveImageToGallery`):** Cho phép tra cứu và báo cáo các link/số tài khoản lừa đảo theo cơ chế đồng thuận chống báo cáo sai; thống kê thủ đoạn lừa đảo theo Tỉnh/Thành phố; xuất thẻ cảnh báo trực quan lưu về máy hoặc gửi thẳng vào nhóm chat gia đình cho người thân phòng tránh.
+
+---
+
+## 3. Khai thác API & Dữ liệu Zalo Mini App (`zmp-sdk`)
+
+| API (`zmp-sdk`) | Dữ liệu / Quyền khai thác | Mục đích sử dụng trong hệ thống |
+| :--- | :--- | :--- |
+| `getUserInfo` / `getAccessToken` | `id`, `name`, `avatar` | Đăng nhập 1 chạm không cần mật khẩu; định danh người đóng góp báo cáo và tính điểm uy tín (`Trust Score`). |
+| `scanQRCode` | Camera quét mã QR tích hợp | Dùng làm "Kính lúp kiểm tra QR" — đọc nội dung QR/VietQR để kiểm tra an toàn trước khi mở. |
+| `chooseImage` | Ảnh chụp từ camera / thư viện | Tải ảnh chụp màn hình tin nhắn/hóa đơn nghi vấn lên Server chạy OCR + AI phân tích. |
+| `getLocation` | `location token` (giải mã ở Backend) | Quy đổi ra cấp Tỉnh/Thành phố để thống kê xu hướng lừa đảo theo khu vực (không lưu tọa độ nhà riêng). |
+| `openShareSheet` | Chia sẻ thẻ vào Chat/Nhóm/Nhật ký | Gửi nhanh thẻ cảnh báo lừa đảo vào Group Chat gia đình hoặc bạn bè. |
+| `saveImageToGallery` | Lưu ảnh vào thư viện máy | Lưu thẻ cảnh báo trực quan (chữ to, dễ đọc cho người lớn tuổi) về điện thoại. |
+| `setStorage` / `getStorage` | Lưu trữ cục bộ trên thiết bị | Lưu lịch sử tra cứu và danh sách thủ đoạn phổ biến để xem nhanh khi mạng yếu. |
+| `createShortcut` | Tạo lối tắt màn hình chính | Ghim Mini App ra màn hình chính để người lớn tuổi mở nhanh chỉ với 1 chạm. |
+
+---
+
+## 4. Kiến trúc hệ thống
 
 ```text
-zalo-anti-scam-miniapp/
-├── backend/                  # Python FastAPI + SQLite + AI/ML inference
-│   ├── app/
-│   │   ├── main.py           # Khai báo REST API endpoints
-│   │   ├── db.py             # SQLite lưu báo cáo cộng đồng & tra cứu
-│   │   ├── models/           # Mô hình ML đã huấn luyện (.joblib)
-│   │   └── services/
-│   │       ├── url_checker.py      # Kiểm tra URL đa tầng + SSRF protection
-│   │       ├── url_features.py     # Trích xuất 14 đặc trưng URL cho ML
-│   │       ├── image_analyzer.py   # Phân tích ảnh bằng Gemini Vision
-│   │       └── message_analyzer.py # Phân loại tin nhắn ML + Heuristic
-│   ├── tests/test_api.py     # Integration tests
-│   └── Dockerfile            # Đóng gói chạy trên Render
-├── ml/                       # Dữ liệu & script huấn luyện Machine Learning
-│   ├── data/
-│   │   ├── urls.csv                # 2.000 mẫu URL (benign/malicious)
-│   │   └── scam_messages_vi.csv    # 600 mẫu tin nhắn tiếng Việt
-│   ├── generate_datasets.py        # Sinh bộ dữ liệu mẫu khởi tạo
-│   ├── train_url_model.py          # Train Random Forest phân loại URL
-│   └── train_message_model.py      # Train TF-IDF + Logistic Regression
-├── miniapp/                  # Zalo Mini App (React + Vite + zmp-sdk)
-│   ├── app-config.json       # Cấu hình app & khai báo JS/CSS bundle
-│   ├── public/app-config.json
-│   └── src/
-│       ├── App.jsx           # Giao diện 3 tab (QR/Link, Tin nhắn AI, Tra cứu)
-│       ├── api.js            # Gọi API Backend
-│       └── utils/zalo.js     # Tích hợp Zalo SDK cho tài khoản cá nhân
-└── render.yaml               # Cấu hình deploy Render
+[Zalo Mini App (React + TS + zmp-sdk)]
+   │  (access_token, location_token, QR payload, ảnh chụp)
+   ▼
+[Backend API Gateway (Python FastAPI)] ──► [Zalo Open API] (xác thực user, giải mã location)
+   │
+   ├──► [1. URL & QR Analyzer Engine]
+   │      (Decode VietQR EMVCo, Redirect Tracer, WHOIS/RDAP, SSL, Typosquatting, Blacklist)
+   ├──► [2. Image OCR & AI Risk Engine]
+   │      (PaddleOCR + Regex Extractor + NLP/LLM phân tích kịch bản lừa đảo)
+   └──► [3. Community & Geo Alert Service]
+          (Trust Score, Đồng thuận báo cáo, Thống kê theo Tỉnh/TP)
+   │
+   ▼
+[PostgreSQL + Redis] (Lưu Blacklist, Báo cáo, Lịch sử, Cache kết quả quét)
 ```
 
 ---
 
-## 3. Công nghệ & Các tính năng cốt lõi
+## 5. Tech Stack đề xuất
 
-### A. Tận dụng Zalo Mini App SDK (`zmp-sdk`, tương thích tài khoản cá nhân)
-* `scanQRCode`: Quét mã QR trực tiếp bằng camera gốc của Zalo.
-* `getUserInfo`: Lấy `id`, `name`, `avatar` người dùng Zalo để chào mừng và định danh `reporter_id` khi báo cáo (chống spam).
-* `openShareSheet`: Chia sẻ nhanh cảnh báo `WARNING` / `DANGEROUS` vào nhóm chat gia đình, bạn bè trên Zalo.
-* `setStorage` / `getStorage` & `showToast`: Lưu lịch sử kiểm tra gần đây và hiển thị thông báo chuẩn Zalo.
-
-### B. Kiểm tra mã QR & Đường dẫn đa tầng (`POST /api/check-url`)
-1. **Tiền xử lý & Unshorten:** Giải mã link rút gọn (`bit.ly`, `tinyurl.com`, `s.net.vn`...) có kiểm soát chống SSRF (chặn IP nội bộ).
-2. **Whitelist & Blacklist cộng đồng:** Đối chiếu tên miền chính thống tại Việt Nam (`.gov.vn`, ngân hàng, ví điện tử) và CSDL báo cáo cộng đồng.
-3. **Google Safe Browsing (tùy chọn):** Kiểm tra nếu cấu hình `GOOGLE_SAFE_BROWSING_API_KEY`.
-4. **Heuristic & RDAP:** Phát hiện IP trực tiếp, Punycode (`xn--`), đuôi tên miền rủi ro (`.xyz`, `.top`, `.icu`...), link tải `.apk`, giả mạo thương hiệu và tra tuổi tên miền qua giao thức RDAP.
-5. **Machine Learning (Random Forest):** Trích xuất 14 đặc trưng từ URL để dự đoán xác suất độc hại (`ml_probability`).
-
-### C. Phân tích ảnh chụp & nội dung tin nhắn (`POST /api/analyze-image`, `POST /api/analyze-text`)
-* **Ảnh chụp màn hình:** Sử dụng **Gemini (`gemini-3.5-flash-lite`)** đọc chữ tiếng Việt (OCR), phân loại kịch bản lừa đảo (giả danh công an/VNeID, ngân hàng, shipper, việc nhẹ lương cao, và cả chiêu trò số lạ mạo danh người quen làm quen) và đưa ra lời khuyên dễ hiểu.
-* **Văn bản dán trực tiếp:** Dùng mô hình **TF-IDF + Logistic Regression** kết hợp bộ luật Heuristic trích xuất URL/SĐT/STK và cảnh báo ngay trong vài mili-giây.
-
-### D. Tra cứu & Báo cáo cộng đồng (`GET /api/lookup`, `POST /api/report`, `GET /api/recent-alerts`)
-* Chuẩn hóa số tài khoản, số điện thoại, tên miền, URL để tra cứu chính xác.
-* Cơ chế phân tách trạng thái `pending` / `verified` và đếm số người báo cáo khác nhau để hạn chế báo cáo sai.
+- **Frontend (Mini App):** React, TypeScript, Vite, `zmp-ui`, `zmp-sdk`
+- **Backend & AI Service:** Python (FastAPI)
+- **OCR & AI:** PaddleOCR (tiếng Việt), LLM API / PhoBERT (phân loại ngữ cảnh lừa đảo)
+- **Database & Cache:** PostgreSQL, Redis
+- **Security Checks:** Google Safe Browsing / OpenPhish / PhishTank, WHOIS/RDAP, bảo vệ chống SSRF khi theo dõi redirect URL
 
 ---
 
-## 4. Hướng dẫn cài đặt & chạy Local
+## 6. Thiết kế CSDL cốt lõi
 
-### Backend (FastAPI)
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-# Điền GEMINI_API_KEY vào file .env
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
-Chạy kiểm thử tích hợp:
-```bash
-cd backend
-.venv/bin/python -m unittest discover -s tests -v
-```
-
-### Huấn luyện lại mô hình Machine Learning
-```bash
-cd ml
-../backend/.venv/bin/python generate_datasets.py
-../backend/.venv/bin/python train_url_model.py
-../backend/.venv/bin/python train_message_model.py
-```
-*(Để dùng dữ liệu thật từ Kaggle/PhishTank, thay thế file `ml/data/urls.csv` theo định dạng 2 cột `url,label` rồi chạy lại `train_url_model.py`.)*
-
-### Zalo Mini App (Frontend)
-```bash
-cd miniapp
-npm install
-cp .env.example .env
-# Cấu hình VITE_API_BASE_URL=http://localhost:8000 (hoặc URL HTTPS Backend)
-npm run dev
-```
-Deploy bản Testing lên Zalo Mini App:
-```bash
-npx zmp-cli login
-npm run deploy:zalo
-```
+1. `users`: `id` (Zalo user ID), `name`, `avatar`, `trust_score`, `created_at`
+2. `scan_history`: `id`, `user_id`, `scan_type` (`QR` | `URL` | `IMAGE`), `raw_target`, `risk_score`, `risk_level`, `ai_explanation`, `created_at`
+3. `scam_entities`: `id`, `entity_type` (`URL` | `BANK_ACCOUNT` | `PHONE`), `entity_value`, `category`, `status` (`PENDING` | `VERIFIED` | `REJECTED`), `report_count`
+4. `community_reports`: `id`, `user_id`, `entity_id`, `description`, `evidence_image_url`, `province_code`, `created_at`
+5. `regional_alerts`: `id`, `province_code`, `scam_type`, `alert_count`, `updated_at`
 
 ---
 
-## 5. Hạn chế hiện tại & Hướng phát triển
-* **Dữ liệu ML:** Hai bộ dữ liệu khởi tạo hiện là dữ liệu tổng hợp; cần bổ sung thêm dữ liệu thực tế từ PhishTank/Kaggle và dữ liệu thu thập cộng đồng.
-* **Lưu trữ & Cold Start:** Gói Render Free có độ trễ khởi động lại sau khi ngủ (~20–30 giây) và dùng SQLite trên ổ đĩa tạm; khi vận hành chính thức cần chuyển sang **PostgreSQL** và bổ sung trang Admin duyệt báo cáo.
-* **Phân tích trang đích sâu:** Có thể mở rộng worker dùng headless browser trong sandbox để kiểm tra giao diện/HTML của trang đích với các tên miền đáng ngờ.
+## 7. Lưu ý bảo mật & Chính sách Zalo
+
+- **Chống SSRF (Server-Side Request Forgery):** Khi Backend theo dõi chuỗi redirect của URL người dùng gửi lên, bắt buộc chặn các dải IP nội bộ (`127.0.0.1`, `10.0.0.0/8`, `192.168.0.0/16`, `169.254.169.254`).
+- **Quyền riêng tư dữ liệu:** Ảnh chụp tin nhắn chỉ xử lý tạm thời để trích xuất thông tin rồi xóa (hoặc làm mờ thông tin cá nhân); vị trí chỉ lưu ở cấp Tỉnh/Thành phố.
+- **Xin quyền đúng ngữ cảnh:** Chỉ gọi `authorize(["scope.userLocation"])` khi người dùng chủ động mở tính năng *"Cảnh báo khu vực"* hoặc *"Gửi báo cáo"*.
+
+---
+
+## 8. Lộ trình thực hiện dự kiến
+
+- [ ] **Giai đoạn 1:** Khởi tạo project Zalo Mini App (`zmp-cli`), tích hợp đăng nhập `getUserInfo` + Backend FastAPI.
+- [ ] **Giai đoạn 2:** Xây dựng module Kính lúp QR & URL Analyzer (giải mã VietQR, check redirect, domain age, typosquatting, chống SSRF).
+- [ ] **Giai đoạn 3:** Tích hợp PaddleOCR + AI phân tích ảnh chụp tin nhắn lừa đảo (`chooseImage`).
+- [ ] **Giai đoạn 4:** Xây dựng phân hệ cảnh báo cộng đồng, thống kê khu vực (`getLocation`), tạo thẻ cảnh báo (`saveImageToGallery`, `openShareSheet`).
+- [ ] **Giai đoạn 5:** Kiểm thử bảo mật, tối ưu hiệu năng (Redis cache) và hoàn thiện báo cáo đồ án.
